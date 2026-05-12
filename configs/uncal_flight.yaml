@@ -1,0 +1,119 @@
+# Example config for the uncal_flight dataset.
+# Replace path placeholders below with your local copies.
+
+seed: 0
+gpu_id: 0
+
+train:
+  max_epochs: 100
+  report_batch: 1            # how often to log batch loss
+  report_batch_plot: 1       # how often to log a wandb plot
+  report_batch_video: 500000 # how often to log a wandb video (large)
+  report_epoch: 1            # how often to validate
+
+  max_grad_norm: 1
+  early_stopping_patience: 10
+  early_stopping_min_percent: 1e-2
+
+  # Auxiliary smoothing-loss weights. Disabled by default.
+  weights:
+    reg: 0.0
+    pred_vs_gt: 0
+    pred_vs_vio: 0
+  reg_factor: 0.0
+
+  optimizer:
+    lr: 1e-4
+    w_decay: 1e-4
+
+  scheduler:
+    type: "cosine"           # "step" or "cosine"
+    step:
+      step_size: 50
+      gamma: 0.1
+    cosine:
+      min_lr: 1e-10
+
+  # OPTIONAL pretrained checkpoint. Two-stage training is supported:
+  #   1. predict: mean_only_error  (freeze_mean: False)  -> trains the mean head
+  #   2. predict: error            (freeze_mean: True)   -> trains only the cov head
+  # In stage 2, set pretrained_path to the model_val.pt produced by stage 1.
+  pretrained_path: null
+  freeze_mean: False
+
+  test_only: False
+  start_train_cov_epoch: 0
+  stop_train_mean_epoch: 300
+
+val:
+  report_batch_plot: 5
+
+model:
+  model_type: "mamba"
+  use_features: True
+  fuse_with_attention: False
+  imu:
+    num_latest_imu: 15
+    use_double_int: False
+    output_dim: 128
+    dropout: 0.3
+  pcp:
+    hidden_dims: [6]
+    dropout: 0.3
+    # If True, concatenate the per-frame VIO covariance (36-dim, flattened from
+    # the 6x6 matrix) to the 6-DoF pose before the pcp encoder.
+    # Requires the loaded pose CSV to carry covariance columns.
+    use_cov: False
+  image:
+    backbone: "conv"
+    # First-conv input channels. Must match the cam tensor's C dim:
+    #   C = (1 if dataset.cam_grayscale else 3) * (2 if dataset.cam1_dir else 1)
+    # so: 1 (mono gray), 2 (stereo gray), 3 (mono color), 6 (stereo color).
+    in_channels: 2
+    conv:
+      hidden_dims: [32, 64]
+      kernel_sizes: [5, 5]
+      strides: [2, 2]
+      dropout: 0.3
+    fc:
+      hidden_dims: [128, 256]
+      dropout: 0.3
+  mamba:
+    num_layer: 4
+    num_state: 8
+    num_conv: 4
+    expand: 2
+  decoder:
+    hidden_dims: [390, 128]  # input dim must equal sum of modality projector outputs
+    output_dim: 6            # x y z roll pitch yaw
+    dropout: 0.1
+    predict: "error"         # one of: error | gt | zero_mean | mean_only_gt | mean_only_error
+    init_zero_weight_mean: True
+
+wandb:
+  enable: False              # set True to log to wandb
+  entity: ""
+  project: "uncal_flight"
+  group: "uncal_flight_error"
+  name: "mamba_cam_imu_pcp"
+
+dataset:
+  path: "PATH/TO/uncal_flight"   # root containing train/ and validation/
+  dataset: "uncal_flight"
+  # `zed` loads rogx_zed_vo_pose_aligned.csv (the body-gt-aligned VIO produced
+  # by scripts/bag_to_dataset.py) and `gt` loads raw mocap. Both are z-up world
+  # frames tracking the same physical point, so per-chunk first-pose alignment
+  # is the only frame fix-up needed downstream.
+  pose_type: "zed"
+  batch_size: 128
+  chunk_size: 100
+  modalities: ["cam", "imu", "pcp"]
+  chunk_step: 20
+
+  # Raw image input (only used when model.use_features=False + "cam" in modalities).
+  # PNGs are expected at <seq>/<cam_dir>/<timestamp_ns>.png
+  cam0_dir: "rogx_zed_left"      # required when use_features=False
+  cam1_dir: "rogx_zed_right"     # null/omit for mono input
+  cam_grayscale: True            # True → BGR2GRAY; False → keep BGR
+                                 # final out["cam"] channels =
+                                 #   (1 if grayscale else 3) × (2 if cam1_dir else 1)

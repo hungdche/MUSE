@@ -1,0 +1,10 @@
+#Accelerometers
+accelerometer_noise_density: 0.0015999999595806003   #Noise density (continuous-time)
+accelerometer_random_walk:   0.0002508999896235764   #Bias random walk
+
+#Gyroscopes
+gyroscope_noise_density:     0.007000000216066837    #Noise density (continuous-time)
+gyroscope_random_walk:       0.0019474000437185168   #Bias random walk
+
+rostopic:                    /rogx2/zed2i/zed_node/imu/data_raw  
+update_rate:                 200.0      
