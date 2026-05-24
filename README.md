@@ -9,7 +9,7 @@ motion capture ground truth. It contains 145 trajectories spanning ten 2D/3D sha
 3D Fig 8, Spiral) under two yaw regimes:
 
 - **Yaw-constant** — heading fixed while translating.
-- **Yaw-forward** — heading aligned with the velocity vector.
+- **Yaw-forward** — heading facing forward.
 
 Each shape is flown at **four speed levels (0–3)** and under combinations of
 two lighting conditions (**bright** / **dark**) and two scene conditions
